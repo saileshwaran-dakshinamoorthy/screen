@@ -1,0 +1,19 @@
+[package]
+name = "remote-nat"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+async-trait = "0.1"
+hmac = "0.12"
+rand = "0.9"
+sha2 = "0.10"
+stun = "0.17"
+tokio.workspace = true
+turn = "0.17"
+webrtc-util = { version = "0.17", default-features = false, features = ["conn"] }
+remote-common = { path = "../common" }
+remote-transport = { path = "../transport" }
+
+[lints]
+workspace = true

@@ -1,0 +1,11 @@
+{
+  "name": "guide-bot",
+  "private": true,
+  "workspaces": ["apps/api", "apps/portal"],
+  "scripts": {
+    "api": "npm run dev --workspace apps/api",
+    "portal": "npm run dev --workspace apps/portal",
+    "build": "npm run build --workspace apps/portal",
+    "test": "npm run test --workspace apps/api"
+  }
+}

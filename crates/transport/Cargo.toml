@@ -1,0 +1,14 @@
+[package]
+name = "remote-transport"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+reed-solomon-erasure = "6"
+snow = "0.10"
+tokio.workspace = true
+remote-common = { path = "../common" }
+postcard = { version = "1", default-features = false, features = ["use-std"] }
+
+[lints]
+workspace = true

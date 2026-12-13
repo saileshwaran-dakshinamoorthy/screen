@@ -1,0 +1,6 @@
+/target/
+/.tools/
+/dist/
+node_modules/
+apps/portal/dist/
+.env

@@ -1,0 +1,16 @@
+[package]
+name = "remote-audio"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+opus = "0.4"
+remote-transport = { path = "../transport" }
+tokio.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.62.2"
+windows = { workspace = true, features = ["Win32_Media_Audio", "Win32_Media_KernelStreaming", "Win32_Media_Multimedia", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Threading", "Win32_System_Variant", "Win32_System_LibraryLoader", "Win32_System_WinRT"] }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

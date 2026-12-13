@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+target
+.tools
+.git
+**/.env
+**/.env.*
+dist
+crates
+installer

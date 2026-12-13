@@ -1,0 +1,146 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Guide Bot UDP coturn relay with temporary credentials and a dedicated Secrets Manager secret
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  PublicSubnet:
+    Type: AWS::EC2::Subnet::Id
+    Description: Public subnet with an Internet Gateway route
+  UbuntuAmi:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+  InstanceType:
+    Type: String
+    Default: t3.small
+    AllowedValues: [t3.small, t3.medium, t3.large]
+  TurnSecretArn:
+    Type: String
+    AllowedPattern: 'arn:[a-z0-9-]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]+'
+    Description: Dedicated Secrets Manager JSON secret with a random 64-hex-character TURN_SHARED_SECRET
+  Realm:
+    Type: String
+    Default: guidebot
+    AllowedPattern: '[A-Za-z0-9.-]{1,128}'
+  CapacityBytesPerSecond:
+    Type: Number
+    Default: 12500000
+    MinValue: 1250000
+    Description: Aggregate coturn bandwidth cap in bytes per second
+Resources:
+  Address:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Guide Bot UDP STUN/TURN and bounded relay port range; no SSH
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - {IpProtocol: udp, FromPort: 3478, ToPort: 3478, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: udp, FromPort: 49160, ToPort: 49260, CidrIp: 0.0.0.0/0}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: ReadOnlyTurnSecret
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref TurnSecretArn
+              - Effect: Allow
+                Action: cloudformation:SignalResource
+                Resource: !Ref AWS::StackId
+  Profile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref Role]
+  Instance:
+    Type: AWS::EC2::Instance
+    CreationPolicy:
+      ResourceSignal: {Count: 1, Timeout: PT15M}
+    Properties:
+      ImageId: !Ref UbuntuAmi
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref Profile
+      MetadataOptions: {HttpTokens: required, HttpEndpoint: enabled}
+      NetworkInterfaces:
+        - DeviceIndex: '0'
+          AssociatePublicIpAddress: true
+          SubnetId: !Ref PublicSubnet
+          GroupSet: [!Ref SecurityGroup]
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: {VolumeSize: 12, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          systemctl mask coturn.service
+          apt-get install -y coturn python3-boto3
+          python3 - <<'PY'
+          import boto3, grp, json, os, re, urllib.request
+          token = urllib.request.urlopen(urllib.request.Request('http://169.254.169.254/latest/api/token', method='PUT', headers={'X-aws-ec2-metadata-token-ttl-seconds': '60'}), timeout=5).read().decode()
+          private = urllib.request.urlopen(urllib.request.Request('http://169.254.169.254/latest/meta-data/local-ipv4', headers={'X-aws-ec2-metadata-token': token}), timeout=5).read().decode()
+          document = boto3.client('secretsmanager', region_name='${AWS::Region}').get_secret_value(SecretId='${TurnSecretArn}')
+          secret = json.loads(document['SecretString'])['TURN_SHARED_SECRET']
+          if not re.fullmatch(r'[A-Fa-f0-9]{64}', secret):
+              raise RuntimeError('TURN_SHARED_SECRET must contain 64 hexadecimal characters')
+          settings = [
+              'listening-port=3478', 'listening-ip=0.0.0.0', 'relay-ip=' + private,
+              'external-ip=${Address}/' + private, 'min-port=49160', 'max-port=49260',
+              'fingerprint', 'use-auth-secret', 'static-auth-secret=' + secret,
+              'realm=${Realm}', 'server-name=guidebot', 'no-cli', 'no-tcp', 'no-tls', 'no-dtls',
+              'no-tcp-relay', 'no-multicast-peers',
+              'denied-peer-ip=0.0.0.0-0.255.255.255',
+              'denied-peer-ip=10.0.0.0-10.255.255.255',
+              'denied-peer-ip=127.0.0.0-127.255.255.255',
+              'denied-peer-ip=169.254.0.0-169.254.255.255',
+              'denied-peer-ip=172.16.0.0-172.31.255.255',
+              'denied-peer-ip=192.168.0.0-192.168.255.255',
+              'user-quota=4', 'total-quota=100', 'max-bps=2500000',
+              'bps-capacity=${CapacityBytesPerSecond}', 'no-stdout-log', 'syslog'
+          ]
+          temporary = '/etc/turnserver.conf.guidebot'
+          descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+          with os.fdopen(descriptor, 'w') as output:
+              output.write('\n'.join(settings) + '\n')
+          os.chown(temporary, 0, grp.getgrnam('turnserver').gr_gid)
+          os.chmod(temporary, 0o640)
+          os.replace(temporary, '/etc/turnserver.conf')
+          PY
+          echo 'TURNSERVER_ENABLED=1' > /etc/default/coturn
+          systemctl unmask coturn.service
+          systemctl enable coturn
+          systemctl restart coturn
+          systemctl is-active --quiet coturn
+          python3 - <<'PY'
+          import boto3
+          boto3.client('cloudformation', region_name='${AWS::Region}').signal_resource(StackName='${AWS::StackName}', LogicalResourceId='Instance', UniqueId='guidebot-turn', Status='SUCCESS')
+          PY
+      Tags:
+        - {Key: Name, Value: GuideBot-TURN}
+  Association:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      AllocationId: !GetAtt Address.AllocationId
+      InstanceId: !Ref Instance
+Outputs:
+  TurnServer:
+    Value: !Sub '${Address}:3478'
+  TurnSecret:
+    Value: !Ref TurnSecretArn
+  TurnRealm:
+    Value: !Ref Realm

@@ -1,0 +1,29 @@
+[package]
+name = "remote-host"
+version.workspace = true
+edition.workspace = true
+
+[features]
+development-pairing = []
+
+[dependencies]
+remote-common = { path = "../../crates/common" }
+remote-capture = { path = "../../crates/capture" }
+remote-encode = { path = "../../crates/encode" }
+remote-transport = { path = "../../crates/transport" }
+remote-audio = { path = "../../crates/audio" }
+remote-input = { path = "../../crates/input" }
+remote-nat = { path = "../../crates/nat" }
+serde_json.workspace = true
+serde.workspace = true
+sha2 = "0.10"
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+rand = "0.9"
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Win32_UI_WindowsAndMessaging", "Win32_UI_Controls_Dialogs", "Win32_System_LibraryLoader", "Win32_Graphics_Gdi", "Win32_Media_MediaFoundation", "Win32_System_DataExchange", "Win32_Networking_WinHttp"] }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

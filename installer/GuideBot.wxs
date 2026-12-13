@@ -1,0 +1,102 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Guide Bot" Manufacturer="Guide Bot" Version="$(var.ProductVersion)"
+           UpgradeCode="AB909AA4-BA81-49B3-A188-4149D7B8623F" Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer Guide Bot version is installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Guide Bot">
+        <Component Id="HostService" Guid="*">
+          <File Id="ServiceExe" Source="$(var.BinDir)\remote-host-service.exe" KeyPath="yes" />
+          <ServiceInstall Id="InstallHostService" Name="RemoteDesktopHost"
+                          DisplayName="Guide Bot Host" Description="Guide Bot interactive host helper supervisor."
+                          Type="ownProcess" Start="auto" ErrorControl="normal" Account="LocalSystem" />
+          <ServiceControl Id="ControlHostService" Name="RemoteDesktopHost"
+                          Stop="both" Remove="uninstall" Wait="yes" />
+        </Component>
+        <Component Id="Host" Guid="*">
+          <File Id="HostExe" Source="$(var.BinDir)\remote-host.exe" KeyPath="yes" />
+        </Component>
+        <Component Id="Viewer" Guid="*">
+          <File Id="ViewerExe" Source="$(var.BinDir)\remote-viewer.exe" KeyPath="yes" />
+        </Component>
+        <Component Id="Updater" Guid="*">
+          <File Id="UpdateScript" Source="$(var.InstallerDir)\update.ps1" KeyPath="yes" />
+        </Component>
+        <Component Id="MsiIdentity" Guid="*">
+          <File Source="$(var.InstallerDir)\msi-identity.ps1" KeyPath="yes" />
+        </Component>
+        <Component Id="UpdateConfiguration" Guid="*">
+          <File Source="$(var.InstallerDir)\configure-update.ps1" KeyPath="yes" />
+          <RegistryValue Root="HKLM" Key="Software\Guide Bot" Name="InstallDir" Type="string" Value="[INSTALLFOLDER]" />
+          <RegistryValue Root="HKLM" Key="Software\Guide Bot" Name="ProductVersion" Type="string" Value="[ProductVersion]" />
+        </Component>
+        <Component Id="ViewerProtocol" Guid="*">
+          <RegistryValue Root="HKLM" Key="Software\Classes\guidebot-viewer" Type="string" Value="URL:Guide Bot Viewer" KeyPath="yes" />
+          <RegistryValue Root="HKLM" Key="Software\Classes\guidebot-viewer" Name="URL Protocol" Type="string" Value="" />
+          <RegistryValue Root="HKLM" Key="Software\Classes\guidebot-viewer\shell\open\command" Type="string" Value="&quot;[#ViewerExe]&quot; --open &quot;%1&quot;" />
+        </Component>
+        <Component Id="HostProtocol" Guid="*">
+          <RegistryValue Root="HKLM" Key="Software\Classes\guidebot-host" Type="string" Value="URL:Guide Bot Host" KeyPath="yes" />
+          <RegistryValue Root="HKLM" Key="Software\Classes\guidebot-host" Name="URL Protocol" Type="string" Value="" />
+          <RegistryValue Root="HKLM" Key="Software\Classes\guidebot-host\shell\open\command" Type="string" Value="&quot;[#HostExe]&quot; --open &quot;%1&quot;" />
+        </Component>
+        <Component Id="AudioProcessing" Guid="*">
+          <File Id="AecDll" Source="$(var.BinDir)\guide_aec.dll" KeyPath="yes" />
+        </Component>
+        <Component Id="SoftwareEncoder" Guid="*">
+          <File Source="$(var.BinDir)\guide_x264.dll" KeyPath="yes" />
+        </Component>
+        <Component Id="SoftwareCodec" Guid="*">
+          <File Source="$(var.BinDir)\$(var.CodecName)" KeyPath="yes" />
+        </Component>
+        <Component Id="SoftwareUtility" Guid="*">
+          <File Source="$(var.BinDir)\$(var.UtilityName)" KeyPath="yes" />
+        </Component>
+        <Component Id="SoftwareResample" Guid="*">
+          <File Source="$(var.BinDir)\$(var.ResampleName)" KeyPath="yes" />
+        </Component>
+        <Directory Id="LICENSEFOLDER" Name="licenses">
+          <Component Id="SoftwareSources" Guid="*">
+            <File Source="$(var.BinDir)\licenses\Software-Codec-Sources.md" KeyPath="yes" />
+          </Component>
+          <Component Id="SoftwareLicense" Guid="*">
+            <File Source="$(var.BinDir)\licenses\FFmpeg-GPL.txt" KeyPath="yes" />
+          </Component>
+          <Component Id="WebRtcLicense" Guid="*">
+            <File Source="$(var.BinDir)\licenses\WebRTC-COPYING.txt" KeyPath="yes" />
+          </Component>
+          <Component Id="AbseilLicense" Guid="*">
+            <File Source="$(var.BinDir)\licenses\Abseil-LICENSE.txt" KeyPath="yes" />
+          </Component>
+          <Component Id="NativeNotices" Guid="*">
+            <File Source="$(var.BinDir)\licenses\Native-Notices.txt" KeyPath="yes" />
+          </Component>
+          <Component Id="RustNotices" Guid="*">
+            <File Source="$(var.BinDir)\licenses\Rust-Notices.txt" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <Feature Id="GuideBot" Title="Guide Bot" Level="1">
+      <ComponentRef Id="HostService" />
+      <ComponentRef Id="Host" />
+      <ComponentRef Id="Viewer" />
+      <ComponentRef Id="Updater" />
+      <ComponentRef Id="MsiIdentity" />
+      <ComponentRef Id="UpdateConfiguration" />
+      <ComponentRef Id="ViewerProtocol" />
+      <ComponentRef Id="HostProtocol" />
+      <ComponentRef Id="AudioProcessing" />
+      <ComponentRef Id="SoftwareEncoder" />
+      <ComponentRef Id="SoftwareCodec" />
+      <ComponentRef Id="SoftwareUtility" />
+      <ComponentRef Id="SoftwareResample" />
+      <ComponentRef Id="SoftwareLicense" />
+      <ComponentRef Id="SoftwareSources" />
+      <ComponentRef Id="WebRtcLicense" />
+      <ComponentRef Id="AbseilLicense" />
+      <ComponentRef Id="NativeNotices" />
+      <ComponentRef Id="RustNotices" />
+    </Feature>
+  </Package>
+</Wix>
